@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupCompleted, groupPending } from './grouping'
+import { dateSortKey, groupCompleted, groupPending, parseTaskLine } from './grouping'
 
 const nestedFixture = {
   tasks: [
@@ -17,6 +17,39 @@ const nestedFixture = {
     },
   ],
 }
+
+describe('parseTaskLine', () => {
+  it('strips date and priority', () => {
+    expect(parseTaskLine('complete doc - 20 Nov 2026 - high')).toEqual({
+      text: 'complete doc', dueDate: { label: '20 Nov 2026', sortKey: '2026-11-20' }, priority: 'high',
+    })
+  })
+  it('strips a date-only line', () => {
+    expect(parseTaskLine('complete doc - 20 Nov 2026')).toEqual({
+      text: 'complete doc', dueDate: { label: '20 Nov 2026', sortKey: '2026-11-20' }, priority: null,
+    })
+  })
+  it('strips a priority-only line', () => {
+    expect(parseTaskLine('fix bug - HIGH')).toEqual({ text: 'fix bug', dueDate: null, priority: 'high' })
+  })
+  it('keeps hyphenated words and non-date segments whole', () => {
+    expect(parseTaskLine('well-known task')).toEqual({ text: 'well-known task', dueDate: null, priority: null })
+    expect(parseTaskLine('report - draft v2 - high')).toEqual({
+      text: 'report - draft v2', dueDate: null, priority: 'high',
+    })
+  })
+})
+
+describe('dateSortKey', () => {
+  it('accepts D MMM YYYY case-insensitively with full or short months', () => {
+    expect(dateSortKey('20 nov 2026')).toBe('2026-11-20')
+    expect(dateSortKey('3 January 2027')).toBe('2027-01-03')
+  })
+  it('accepts ISO and rejects non-dates', () => {
+    expect(dateSortKey('2026-11-20')).toBe('2026-11-20')
+    expect(dateSortKey('reminder')).toBeNull()
+  })
+})
 
 describe('groupPending', () => {
   it('groups pending by name, sorts dated subgroups chronologically, No Due Date last', () => {

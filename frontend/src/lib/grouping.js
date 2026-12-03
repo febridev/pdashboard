@@ -5,6 +5,61 @@
 const NO_DUE_DATE = 'No Due Date'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+const MONTHS = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+  sep: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+}
+const PRIORITIES = new Set(['high', 'medium', 'low'])
+const DAY_MONTH_YEAR = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/
+
+/**
+ * Parses a due-date label into a zero-padded `YYYY-MM-DD` sort key.
+ * Accepts ISO `YYYY-MM-DD` (returned as-is) and English `D MMM YYYY` (full or
+ * 3-letter month, case-insensitive). Returns null for anything else.
+ *
+ * @param {string} label
+ * @returns {string | null}
+ */
+export function dateSortKey(label) {
+  if (ISO_DATE.test(label)) return label
+  const match = DAY_MONTH_YEAR.exec(label)
+  if (!match) return null
+  const month = MONTHS[match[2].toLowerCase()]
+  if (!month) return null
+  return `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`
+}
+
+/**
+ * Splits an inline task line into text, due date, and priority.
+ * Segments are separated by ' - '; middle segments are never touched. The last
+ * segment is the priority if it lowercases to high/medium/low; the segment
+ * before it is the due date if it parses via dateSortKey. Undetected segments
+ * stay part of the text (rejoined with ' - ').
+ *
+ * @param {string} text
+ * @returns {{ text: string, dueDate: { label: string, sortKey: string } | null, priority: 'high' | 'medium' | 'low' | null }}
+ */
+export function parseTaskLine(text) {
+  const parts = text.split(' - ')
+  let priority = null
+  let dueDate = null
+
+  if (parts.length >= 2 && PRIORITIES.has(parts[parts.length - 1].toLowerCase())) {
+    priority = parts.pop().toLowerCase()
+  }
+  if (parts.length >= 2) {
+    const label = parts[parts.length - 1]
+    const sortKey = dateSortKey(label)
+    if (sortKey) {
+      dueDate = { label, sortKey }
+      parts.pop()
+    }
+  }
+
+  return { text: parts.join(' - '), dueDate, priority }
+}
+
 /**
  * Groups pending tasks into a name → sub-group hierarchy.
  * Name = path[0]; sub-group label = path.slice(1).join(' › '), or 'No Due Date' for direct tasks.

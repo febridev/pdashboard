@@ -64,6 +64,19 @@ it('renders a colored priority badge and clean text', () => {
   expect(screen.getByText('complete doc')).toBeInTheDocument()
 })
 
+it('renders a medium priority badge in orange', () => {
+  const tasks = [{ docTitle: 'task', header: 'work', path: ['work'], text: 'review PR', status: 'Pending', priority: 'medium' }]
+  render(<GroupedColumn title="Pending" accent="amber" groups={wrap('work', tasks)} loading={false} />)
+  expect(screen.getByText('medium')).toHaveClass('text-orange-600')
+})
+
+it('renders no badge element for a task without priority', () => {
+  const tasks = [{ docTitle: 'task', header: 'work', path: ['work'], text: 'do W', status: 'Pending', priority: null }]
+  const { container } = render(<GroupedColumn title="Pending" accent="amber" groups={wrap('work', tasks)} loading={false} />)
+  expect(container.querySelector('[data-slot="badge"]')).toBeNull()
+  expect(screen.getByText('do W')).toBeInTheDocument()
+})
+
 const groups = [
   { name: 'smthk-amdb', subgroups: [
     { label: '2026-11-23', tasks: [

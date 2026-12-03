@@ -33,6 +33,11 @@ describe('parseTaskLine', () => {
   it('strips a priority-only line', () => {
     expect(parseTaskLine('fix bug - HIGH')).toEqual({ text: 'fix bug', dueDate: null, priority: 'high' })
   })
+  it('keeps an unparseable date segment in the text but still strips a trailing priority', () => {
+    expect(parseTaskLine('complete doc - 20 Foo 2026 - high')).toEqual({
+      text: 'complete doc - 20 Foo 2026', dueDate: null, priority: 'high',
+    })
+  })
   it('keeps hyphenated words and non-date segments whole', () => {
     expect(parseTaskLine('well-known task')).toEqual({ text: 'well-known task', dueDate: null, priority: null })
     expect(parseTaskLine('report - draft v2 - high')).toEqual({

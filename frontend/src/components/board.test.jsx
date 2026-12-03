@@ -56,6 +56,14 @@ it('renders completed tasks with line-through styling', () => {
   expect(screen.getByText('Pay rent').closest('[data-slot="card"]')).toHaveClass('border-l-green-500')
 })
 
+it('renders a colored priority badge and clean text', () => {
+  const tasks = [{ docTitle: 'task', header: 'work', path: ['work'], text: 'complete doc', status: 'Pending', priority: 'high' }]
+  render(<GroupedColumn title="Pending" accent="amber" groups={wrap('work', tasks)} loading={false} />)
+  const badge = screen.getByText('high')
+  expect(badge).toHaveClass('text-red-600')
+  expect(screen.getByText('complete doc')).toBeInTheDocument()
+})
+
 const groups = [
   { name: 'smthk-amdb', subgroups: [
     { label: '2026-11-23', tasks: [

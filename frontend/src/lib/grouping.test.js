@@ -11,6 +11,7 @@ const nestedFixture = {
         { header: '2026-11-23', path: ['smthk-amdb', '2026-11-23'], tasks: [
           { text: 'do X', status: 'Pending' },
           { text: 'do Y', status: 'Completed' },
+          { text: 'complete doc - 20 Nov 2026 - high', status: 'Completed' },
         ] },
         { header: 'other', path: ['other'], tasks: [{ text: 'do O', status: 'Pending' }] },
       ],
@@ -60,7 +61,36 @@ describe('groupPending', () => {
     expect(smb.subgroups[0].tasks.map((t) => t.text)).toEqual(['do X']) // completed do Y excluded
     expect(smb.subgroups[2].tasks.map((t) => t.text)).toEqual(['do W']) // direct tasks → No Due Date
     expect(smb.subgroups[0].tasks[0]).toEqual({
-      docTitle: 'task', header: '2026-11-23', text: 'do X', status: 'Pending', path: ['smthk-amdb', '2026-11-23'],
+      docTitle: 'task', header: '2026-11-23', text: 'do X', status: 'Pending', path: ['smthk-amdb', '2026-11-23'], priority: null,
+    })
+  })
+
+  it('groups by inline due date, sorted with heading dates, and strips text', () => {
+    const doc = { tasks: [{ document_title: 'task', groups: [
+      { header: 'work', path: ['work'], tasks: [
+        { text: 'complete doc - 20 Nov 2026 - high', status: 'Pending' },
+        { text: 'plan review - 2026-11-19 - low', status: 'Pending' },
+        { text: 'do W', status: 'Pending' },
+      ] },
+      { header: '2026-11-25', path: ['work', '2026-11-25'], tasks: [
+        { text: 'do Z', status: 'Pending' },
+      ] },
+    ] }] }
+    const groups = groupPending(doc)
+    expect(groups[0].subgroups.map((s) => s.label)).toEqual(['2026-11-19', '20 Nov 2026', '2026-11-25', 'No Due Date'])
+    expect(groups[0].subgroups[1].tasks[0]).toEqual({
+      docTitle: 'task', header: 'work', text: 'complete doc', status: 'Pending', path: ['work'], priority: 'high',
+    })
+  })
+
+  it('falls back to heading label when the inline date is absent, badge still renders from priority', () => {
+    const doc = { tasks: [{ document_title: 'task', groups: [
+      { header: 'd', path: ['work', 'reminder'], tasks: [{ text: 'fix bug - high', status: 'Pending' }] },
+    ] }] }
+    const groups = groupPending(doc)
+    expect(groups[0].subgroups.map((s) => s.label)).toEqual(['reminder'])
+    expect(groups[0].subgroups[0].tasks[0]).toEqual({
+      docTitle: 'task', header: 'd', text: 'fix bug', status: 'Pending', path: ['work', 'reminder'], priority: 'high',
     })
   })
 
@@ -104,7 +134,8 @@ describe('groupCompleted', () => {
     const groups = groupCompleted(nestedFixture)
     expect(groups).toEqual([
       { name: 'smthk-amdb', subgroups: [{ label: null, tasks: [
-        { docTitle: 'task', header: '2026-11-23', text: 'do Y', status: 'Completed', path: ['smthk-amdb', '2026-11-23'] },
+        { docTitle: 'task', header: '2026-11-23', text: 'do Y', status: 'Completed', path: ['smthk-amdb', '2026-11-23'], priority: null },
+        { docTitle: 'task', header: '2026-11-23', text: 'complete doc', status: 'Completed', path: ['smthk-amdb', '2026-11-23'], priority: 'high' },
       ] }] },
     ])
   })
@@ -124,8 +155,8 @@ describe('groupCompleted', () => {
     const groups = groupCompleted(doc)
     expect(groups.map((g) => g.name)).toEqual(['a', 'b'])
     expect(groups[0].subgroups).toEqual([{ label: null, tasks: [
-      { docTitle: 't1', header: 'a', text: 'c1', status: 'Completed', path: ['a'] },
-      { docTitle: 't2', header: 'a', text: 'c3', status: 'Completed', path: ['a', 'd2'] },
+      { docTitle: 't1', header: 'a', text: 'c1', status: 'Completed', path: ['a'], priority: null },
+      { docTitle: 't2', header: 'a', text: 'c3', status: 'Completed', path: ['a', 'd2'], priority: null },
     ] }])
     expect(groups[1].subgroups[0].tasks.map((t) => t.text)).toEqual(['c2']) // pending p1 excluded
   })

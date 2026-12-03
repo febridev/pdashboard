@@ -11,6 +11,9 @@ const MONTHS = {
 }
 const PRIORITIES = new Set(['high', 'medium', 'low'])
 const DAY_MONTH_YEAR = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/
+// Outline serializes an @ date mention as @[label](mention://<id>/date/<ISO>);
+// the 2-segment form has no id. Datetimes carry a T..:.. suffix we ignore.
+const DATE_MENTION = /^@\[([^\]]*)\]\(mention:\/\/(?:[a-z0-9-]+\/)?date\/(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2})?\)$/i
 
 /**
  * Parses a due-date label into a zero-padded `YYYY-MM-DD` sort key.
@@ -49,10 +52,16 @@ export function parseTaskLine(text) {
   }
   if (parts.length >= 2) {
     const label = parts[parts.length - 1]
-    const sortKey = dateSortKey(label)
-    if (sortKey) {
-      dueDate = { label, sortKey }
+    const mention = DATE_MENTION.exec(label)
+    if (mention) {
+      dueDate = { label: mention[1], sortKey: mention[2] }
       parts.pop()
+    } else {
+      const sortKey = dateSortKey(label)
+      if (sortKey) {
+        dueDate = { label, sortKey }
+        parts.pop()
+      }
     }
   }
 
@@ -86,9 +95,9 @@ export function groupPending(tasksResponse) {
         }
         const subgroups = byName.get(name)
         if (!subgroups.has(label)) {
-          subgroups.set(label, [])
+          subgroups.set(label, { sortKey: parsed.dueDate ? parsed.dueDate.sortKey : dateSortKey(label), tasks: [] })
         }
-        subgroups.get(label).push({
+        subgroups.get(label).tasks.push({
           docTitle: doc.document_title,
           header: group.header,
           text: parsed.text,
@@ -103,15 +112,18 @@ export function groupPending(tasksResponse) {
   const groups = []
   for (const [name, subgroupsByName] of byName) {
     const subgroups = []
-    for (const [label, tasks] of subgroupsByName) {
-      subgroups.push({ label, tasks })
+    for (const [label, { sortKey, tasks }] of subgroupsByName) {
+      subgroups.push({ label, sortKey, tasks })
     }
 
     // dated labels ascending, then others in appearance order, then No Due Date last
-    const dated = subgroups.filter((s) => dateSortKey(s.label) !== null).sort((a, b) => dateSortKey(a.label).localeCompare(dateSortKey(b.label)))
-    const rest = subgroups.filter((s) => dateSortKey(s.label) === null && s.label !== NO_DUE_DATE)
-    const none = subgroups.filter((s) => s.label === NO_DUE_DATE)
-    groups.push({ name, subgroups: [...dated, ...rest, ...none] })
+    const dated = subgroups.filter((s) => s.sortKey !== null).sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+    const rest = subgroups.filter((s) => s.sortKey === null && s.label !== NO_DUE_DATE)
+    const none = subgroups.filter((s) => s.label === NO_DUE_DATE && s.sortKey === null)
+    groups.push({
+      name,
+      subgroups: [...dated, ...rest, ...none].map(({ label, tasks }) => ({ label, tasks })),
+    })
   }
 
   return groups

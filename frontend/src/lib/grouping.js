@@ -119,7 +119,7 @@ export function groupPending(tasksResponse) {
     // dated labels ascending, then others in appearance order, then No Due Date last
     const dated = subgroups.filter((s) => s.sortKey !== null).sort((a, b) => a.sortKey.localeCompare(b.sortKey))
     const rest = subgroups.filter((s) => s.sortKey === null && s.label !== NO_DUE_DATE)
-    const none = subgroups.filter((s) => s.label === NO_DUE_DATE)
+    const none = subgroups.filter((s) => s.label === NO_DUE_DATE && s.sortKey === null)
     groups.push({
       name,
       subgroups: [...dated, ...rest, ...none].map(({ label, tasks }) => ({ label, tasks })),

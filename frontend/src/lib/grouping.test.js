@@ -141,6 +141,33 @@ describe('groupPending', () => {
     expect(groups[0].subgroups[2].tasks[0].text).toBe('a')
   })
 
+  it('renders each task once even when a mention label is literally No Due Date', () => {
+    const doc = { tasks: [{ document_title: 'task', groups: [
+      { header: 'work', path: ['work'], tasks: [
+        { text: 'a - @[No Due Date](mention://date/2026-12-04) - high', status: 'Pending' },
+        { text: 'b - 2026-11-19 - low', status: 'Pending' },
+        { text: 'c', status: 'Pending' },
+      ] },
+    ] }] }
+    const groups = groupPending(doc)
+    expect(groups[0].subgroups.flatMap((s) => s.tasks.map((t) => t.text))).toEqual(['b', 'a', 'c'])
+  })
+
+  it('merges a mention label with an identical heading label, first sort key wins', () => {
+    const doc = { tasks: [{ document_title: 'task', groups: [
+      { header: 'Tomorrow', path: ['work', 'Tomorrow'], tasks: [
+        { text: 'a', status: 'Pending' },
+      ] },
+      { header: 'work', path: ['work'], tasks: [
+        { text: 'b - @[Tomorrow](mention://date/2026-12-04) - high', status: 'Pending' },
+        { text: 'c - 2026-11-19 - low', status: 'Pending' },
+      ] },
+    ] }] }
+    const groups = groupPending(doc)
+    expect(groups[0].subgroups.map((s) => s.label)).toEqual(['2026-11-19', 'Tomorrow'])
+    expect(groups[0].subgroups[1].tasks.map((t) => t.text)).toEqual(['a', 'b'])
+  })
+
   it('merges duplicate name sections across the doc, preserving subgroup appearance', () => {
     const doc = {
       tasks: [
